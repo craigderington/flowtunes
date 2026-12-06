@@ -16,7 +16,7 @@ import sys
 
 revision = '6f2aa494b0a129401d0b853b51b318d697c8e9b3'
 home = Path.home()
-root = home / '.local/share/flowtunes/audiocpp'
+root = Path(os.environ.get('FLOWTUNES_RUNTIME_ROOT') or home / '.local/share/flowtunes/audiocpp').expanduser().resolve()
 binary = root / f'build-{revision}/bin/audiocpp_server'
 model = Path(sys.argv[1]).resolve(strict=True)
 if not os.access(binary, os.X_OK):
@@ -34,13 +34,21 @@ config = {
         'default_request_options': {'duration_sec': 180, 'num_inference_steps': 8},
     }],
 }
+def unit_path(path, command=False):
+    # systemd expands specifiers in all paths and environment variables in
+    # command arguments. Quote paths so custom roots can contain spaces.
+    text = str(path).replace('%', '%%')
+    if command:
+        text = text.replace('$', '$$')
+    return json.dumps(text, ensure_ascii=False)
+
 unit = f'''[Unit]
 Description=Flowtunes ACE-Step XL music server
 After=network.target
 
 [Service]
-ExecStart="%h/.local/share/flowtunes/audiocpp/build-{revision}/bin/audiocpp_server" --config "%h/.local/share/flowtunes/audiocpp/server.json" --log --log-file "%h/.local/share/flowtunes/audiocpp/server.log"
-WorkingDirectory=%h/.local/share/flowtunes/audiocpp
+ExecStart={unit_path(binary)} --config {unit_path(root / 'server.json', command=True)} --log --log-file {unit_path(root / 'server.log', command=True)}
+WorkingDirectory={str(root).replace('%', '%%')}
 Restart=on-failure
 RestartSec=5
 

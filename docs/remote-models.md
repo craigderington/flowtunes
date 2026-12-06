@@ -46,7 +46,7 @@ bin/serve-audiocpp-spark /absolute/path/to/ace-step-1.5-xl-turbo-q8_0.gguf
 bin/share-audiocpp-spark svc:your-existing-gateway
 ```
 
-The validation command makes a ten-second instrumental sample and checks its WAV format, duration, and non-silent PCM. The server command installs a dedicated `flowtunes-music.service` user unit and registers model ID **`ace-xl`**, with lazy loading and a loopback listener at **`127.0.0.1:8086`**. Source, build, configuration, logs, and validation samples live under `~/.local/share/flowtunes/audiocpp`. Existing conflicting configuration is refused.
+The validation command makes a ten-second instrumental sample and checks its WAV format, duration, and non-silent PCM. The server command installs a dedicated `flowtunes-music.service` user unit and registers model ID **`ace-xl`**, with lazy loading and a loopback listener at **`127.0.0.1:8086`**. Source, build, configuration, logs, and validation samples live under `~/.local/share/flowtunes/audiocpp`. Set `FLOWTUNES_RUNTIME_ROOT` to the same absolute directory for the build, validation, and service commands to use another location. Existing conflicting configuration is refused.
 
 The sharing command adds **`/music`** to an existing Tailscale HTTPS service. It snapshots Serve configuration and verifies existing routes after the addition. In Flowtunes, use:
 

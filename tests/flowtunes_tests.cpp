@@ -535,6 +535,37 @@ private slots:
         QCOMPARE(QSettings().value("model").toString(), QString("xl"));
     }
 
+    void switchingInstalledModelsStopsTheOldOneBeforeStartingTheNewOne() {
+        QTemporaryDir dir;
+        FakeServer server;
+        server.held = true;
+        const QJsonObject status{{"models", QJsonObject{
+            {"ace", QJsonObject{{"kind", "music"}, {"unit", "active"}, {"endpoint", server.origin() + "/v1"}}},
+            {"other", QJsonObject{{"kind", "music"}, {"unit", "inactive"}, {"endpoint", server.origin() + "/v1"}}}}}};
+        QVERIFY(write(dir.path() + "/status.json", QJsonDocument(status).toJson()));
+        QVERIFY(write(dir.path() + "/list.json", R"([
+            {"id":"ace","kind":"music","available":true,"installed":true,"memory_gib":8},
+            {"id":"other","kind":"music","available":true,"installed":true,"memory_gib":8}
+        ])"));
+        QVERIFY(write(dir.path() + "/meminfo", "MemTotal: 33554432 kB\nMemAvailable: 16777216 kB\n"));
+        Models models(dir.path(), dir.path() + "/key", fakeEngine(dir.path()), dir.path() + "/meminfo");
+        Flow flow(&models, dir.path() + "/music");
+        flow.play("jazz");
+        QTRY_COMPARE(server.count("POST /lm"), 1);
+        QVERIFY(flow.track().isEmpty());
+
+        // Both models support vocals and the new one fits without stopping
+        // anything for memory. Flow must still let the old model stop first.
+        models.use("other");
+        QCOMPARE(models.id(), QString("other"));
+        QTRY_VERIFY(!models.working());
+        QFile asked(dir.path() + "/asked");
+        QVERIFY(asked.open(QIODevice::ReadOnly));
+        QCOMPARE(asked.readAll(), QByteArray("stop ace\nstart other\n"));
+        QTRY_COMPARE(server.count("POST /job?id=1&cancel=1"), 1);
+        QVERIFY(flow.error().isEmpty());
+    }
+
     void aPairedHostsModelServes() {
         QTemporaryDir dir;
         QVERIFY(write(dir.path() + "/status.json", "{\"models\":{}}"));

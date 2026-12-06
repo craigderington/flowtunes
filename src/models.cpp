@@ -512,9 +512,11 @@ void Models::use(const QString &id) {
     if (!picked.value("installed").toBool())
         commands << QStringList{"use", id, "--detach"};
     QSettings().setValue("model", id);
-    rediscover();
+    // Reserve the switch commands before changed() lets Flow start the
+    // selected model; otherwise its start can displace this stop.
     if (!commands.isEmpty())
         run(commands);
+    rediscover();
 }
 
 void Models::checkMemory() { measure(true); }
